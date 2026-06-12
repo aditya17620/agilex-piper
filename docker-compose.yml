@@ -1,0 +1,48 @@
+# =============================================================================
+# docker-compose.yml — start the Piper container with the right capabilities.
+#
+# Usage:
+#   xhost +local:root           # one-time on host so the container can use X11
+#   docker compose up -d --build
+#   docker compose exec piper bash
+# =============================================================================
+services:
+  piper:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: piper-ros:humble
+    container_name: piper-ros
+    hostname: piper
+    # privileged is the simplest way to allow `ip link set can0 up` + USB.
+    # Tighter alternatives below (commented) — pick one approach.
+    privileged: true
+    # cap_add:
+    #   - NET_ADMIN
+    #   - SYS_ADMIN
+    # devices:
+    #   - /dev/bus/usb:/dev/bus/usb
+
+    # Host networking is the easiest way to share the CAN interface with the
+    # host AND make ROS 2 discovery painless (no DDS multicast headaches).
+    network_mode: host
+
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - QT_X11_NO_MITSHM=1
+      - NVIDIA_DRIVER_CAPABILITIES=all   # ignored if you have no NVIDIA
+      - ROS_DOMAIN_ID=0
+      - CAN_IFACE=can0
+      - CAN_BITRATE=1000000
+
+    volumes:
+      # X11 forwarding for RViz / MoveIt GUIs
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${XAUTHORITY:-$HOME/.Xauthority}:/root/.Xauthority:rw
+      # Persist bag files / your own scripts across container restarts
+      - ./scripts:/workspace/scripts
+      - ./bags:/workspace/bags
+
+    stdin_open: true
+    tty: true
+    restart: unless-stopped

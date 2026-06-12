@@ -1,0 +1,6 @@
+.git
+.gitignore
+bags/
+*.bag
+*.db3
+README.md
